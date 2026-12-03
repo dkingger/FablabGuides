@@ -6505,35 +6505,87 @@ document.getElementById('imageFile').addEventListener('change',e=>{
     function booleanContourPathD(pts,scale,ox,oy){
       const P=pts.map(p=>({x:p.x/scale+ox,y:p.y/scale+oy}));
       const n=P.length;if(n<3)return '';
-      // Et rasteriseret kurveforløb bliver hakket, hvis alle subpixel-punkter gemmes som L-segmenter.
-      // Glat kun på punkter der lokalt er næsten lige/kurvede; behold tydelige hjørner som rigtige hjørner.
-      const corner=new Array(n).fill(false);
+      // Fit whole smooth runs, rather than emitting a Bézier for every raster node.
+      // Keep the existing corner threshold and fit within 0.03 mm of the contour.
+      const tolerance=0.03;
+      const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+      const unit=(a,b)=>{const len=dist(a,b)||1;return {x:(b.x-a.x)/len,y:(b.y-a.y)/len};};
+      const f=fmtPathNum;
+      const corners=[];
       for(let i=0;i<n;i++){
         const a=P[(i-1+n)%n],b=P[i],c=P[(i+1)%n];
-        const v1={x:a.x-b.x,y:a.y-b.y},v2={x:c.x-b.x,y:c.y-b.y};
-        const l1=Math.hypot(v1.x,v1.y),l2=Math.hypot(v2.x,v2.y);
-        if(l1<1e-8||l2<1e-8){corner[i]=true;continue;}
-        const dot=Math.max(-1,Math.min(1,(v1.x*v2.x+v1.y*v2.y)/(l1*l2)));
-        const angle=Math.acos(dot)*180/Math.PI;
-        corner[i]=angle<142;
+        const u=unit(b,a),v=unit(b,c);
+        if(Math.acos(Math.max(-1,Math.min(1,u.x*v.x+u.y*v.y)))*180/Math.PI<142)corners.push(i);
       }
-      let start=corner.findIndex(Boolean);if(start<0)start=0;
-      const Q=[];for(let k=0;k<n;k++)Q.push(P[(start+k)%n]);
-      const C=[];for(let k=0;k<n;k++)C.push(corner[(start+k)%n]);
-      const f=v=>(Math.round(v*1000)/1000).toFixed(3);
-      let d='M '+f(Q[0].x)+' '+f(Q[0].y);
-      const kappa=1/6;
-      // Ét segment pr. punkt: Q[i] -> Q[i+1]. Ingen punkter springes over.
-      for(let i=0;i<n;i++){
-        const p0=Q[(i-1+n)%n],p1=Q[i],p2=Q[(i+1)%n],p3=Q[(i+2)%n];
-        if(C[i]||C[(i+1)%n]){
-          d+=' L '+f(p2.x)+' '+f(p2.y);
-        }else{
-          const c1={x:p1.x+(p2.x-p0.x)*kappa,y:p1.y+(p2.y-p0.y)*kappa};
-          const c2={x:p2.x-(p3.x-p1.x)*kappa,y:p2.y-(p3.y-p1.y)*kappa};
-          d+=' C '+f(c1.x)+' '+f(c1.y)+' '+f(c2.x)+' '+f(c2.y)+' '+f(p2.x)+' '+f(p2.y);
+      // A closed smooth curve needs distinct endpoints for fitting. Quarter it
+      // without changing its winding or joining separate contours/holes.
+      const cuts=corners.length?corners:[0,Math.floor(n/4),Math.floor(n/2),Math.floor(3*n/4)];
+      const unique=[...new Set(cuts)].sort((a,b)=>a-b);
+      let d='M '+f(P[unique[0]].x)+' '+f(P[unique[0]].y);
+      const line=p=>' L '+f(p.x)+' '+f(p.y);
+      function fit(points){
+        const last=points.length-1,a=points[0],b=points[last];
+        if(last<2)return line(b);
+        const chord=dist(a,b);
+        // Distance to the finite segment also rejects backtracking and overshoot.
+        const segmentDistance=p=>{
+          const t=chord?Math.max(0,Math.min(1,((p.x-a.x)*(b.x-a.x)+(p.y-a.y)*(b.y-a.y))/(chord*chord))):0;
+          return Math.hypot(p.x-a.x-t*(b.x-a.x),p.y-a.y-t*(b.y-a.y));
+        };
+        if(points.every(p=>segmentDistance(p)<=tolerance))return line(b);
+        const lengths=[0];for(let i=1;i<=last;i++)lengths.push(lengths[i-1]+dist(points[i-1],points[i]));
+        const total=lengths[last];if(!total)return line(b);
+        // Estimate endpoint tangents from three points to avoid raster-edge bias.
+        const tangent=(p0,p1,p2)=>{
+          const h1=dist(p0,p1),h2=dist(p1,p2);
+          if(!h1||!h2)return unit(p0,p1);
+          const v1={x:(p1.x-p0.x)/h1,y:(p1.y-p0.y)/h1};
+          const v2={x:(p2.x-p1.x)/h2,y:(p2.y-p1.y)/h2};
+          return unit({x:0,y:0},{x:v1.x-h1/(h1+h2)*(v2.x-v1.x),y:v1.y-h1/(h1+h2)*(v2.y-v1.y)});
+        };
+        const left=tangent(a,points[1],points[2]),right=tangent(b,points[last-1],points[last-2]);
+        let aa=0,ab=0,bb=0,ax=0,bx=0;
+        const ts=lengths.map(l=>l/total);
+        for(let i=0;i<=last;i++){
+          const t=ts[i],u=1-t,b0=u*u*u,b1=3*t*u*u,b2=3*t*t*u,b3=t*t*t;
+          const A={x:left.x*b1,y:left.y*b1},B={x:right.x*b2,y:right.y*b2};
+          const r={x:points[i].x-a.x*(b0+b1)-b.x*(b2+b3),y:points[i].y-a.y*(b0+b1)-b.y*(b2+b3)};
+          aa+=A.x*A.x+A.y*A.y;ab+=A.x*B.x+A.y*B.y;bb+=B.x*B.x+B.y*B.y;
+          ax+=A.x*r.x+A.y*r.y;bx+=B.x*r.x+B.y*r.y;
         }
+        const determinant=aa*bb-ab*ab;
+        let alpha=determinant>1e-15?(ax*bb-bx*ab)/determinant:chord/3;
+        let beta=determinant>1e-15?(bx*aa-ax*ab)/determinant:chord/3;
+        if(alpha<=0||beta<=0||alpha>total||beta>total)alpha=beta=chord/3;
+        const c1={x:a.x+left.x*alpha,y:a.y+left.y*alpha},c2={x:b.x+right.x*beta,y:b.y+right.y*beta};
+        let error=0,split=Math.floor(last/2);
+        for(let i=1;i<last;i++){
+          const t=ts[i],u=1-t;
+          const q={x:u*u*u*a.x+3*u*u*t*c1.x+3*u*t*t*c2.x+t*t*t*b.x,y:u*u*u*a.y+3*u*u*t*c1.y+3*u*t*t*c2.y+t*t*t*b.y};
+          const e=dist(q,points[i]);if(e>error){error=e;split=i;}
+        }
+        if(error<=tolerance){
+          // Also check between input nodes: a fitted cubic must not bulge past
+          // sparse corners even when it passes every supplied point exactly.
+          const samples=[a];fcmFlattenCubic(a,c1,c2,b,tolerance/8,samples);
+          const nearSegment=(p,v,w)=>{
+            const dx=w.x-v.x,dy=w.y-v.y,den=dx*dx+dy*dy;
+            const t=den?Math.max(0,Math.min(1,((p.x-v.x)*dx+(p.y-v.y)*dy)/den)):0;
+            return Math.hypot(p.x-v.x-t*dx,p.y-v.y-t*dy);
+          };
+          const safe=samples.every(p=>{
+            for(let j=1;j<points.length;j++)if(nearSegment(p,points[j-1],points[j])<=tolerance*0.85)return true;
+            return false;
+          });
+          if(safe)return ' C '+[c1.x,c1.y,c2.x,c2.y,b.x,b.y].map(f).join(' ');
+        }
+        return fit(points.slice(0,split+1))+fit(points.slice(split));
       }
+      unique.forEach((from,index)=>{
+        const to=unique[(index+1)%unique.length],run=[P[from]];
+        let i=from;do{i=(i+1)%n;run.push(P[i]);}while(i!==to);
+        d+=fit(run);
+      });
       return d+' Z';
     }
 
