@@ -69,17 +69,21 @@ header .hint{font-size:.72rem;color:var(--text-dim);margin-left:auto;white-space
 .prop-select{width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);font-size:.85rem;margin-bottom:6px;cursor:pointer}
 .prop-select:focus{outline:none;border-color:var(--accent)}
 .prop-row input:focus{outline:none;border-color:var(--accent)}
-.mode-row{display:flex;gap:6px;margin-top:4px}
+.mode-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:4px}
 .mode-btn{flex:1;padding:8px 6px;border:2px solid var(--border);border-radius:8px;background:#fff;color:var(--text-dim);font-size:.75rem;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
 .mode-btn .swatch{width:28px;height:14px;border-radius:3px}
 .mode-btn.cut .swatch{background:transparent;border:2px solid var(--cut)}
 .mode-btn.green .swatch{background:transparent;border:2px solid var(--green-line)}
 .mode-btn.engrave .swatch{background:var(--engrave);border:1px solid #444}
+.mode-btn.gray .swatch{background:#808080;border:1px solid #666}
 .mode-btn.engrave{font-weight:800;color:var(--engrave)}
 .mode-btn.both .swatch{background:var(--engrave);border:2px solid var(--cut)}
 .mode-btn.active{border-color:var(--accent);color:var(--text);background:#e3f5ea}
 .mode-btn:hover{border-color:var(--accent)}
 .mode-btn:disabled{opacity:.5;cursor:not-allowed}
+.canvas-context-menu{position:fixed;z-index:300;min-width:220px;padding:5px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+.canvas-context-menu button{display:block;width:100%;padding:10px 12px;border:0;border-radius:4px;background:transparent;color:var(--text);font:inherit;font-size:.8rem;text-align:left;cursor:pointer}
+.canvas-context-menu button:hover,.canvas-context-menu button:focus-visible{background:#e3f5ea;outline:2px solid var(--accent);outline-offset:-2px}
 .scan-color-row{display:flex;align-items:center;gap:10px;margin-top:6px}
 #scanFillColor{width:54px;height:38px;padding:2px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer}
 #scanFillColor::-webkit-color-swatch-wrapper{padding:2px}
@@ -426,7 +430,7 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
     <button class="tool-btn" data-tool="about" title="Om Vektor-Viktor" aria-label="Om Vektor-Viktor"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.5v5"/><circle cx="12" cy="7.5" r=".8" fill="currentColor" stroke="none"/></svg><span class="tip">Om Vektor-Viktor</span></button>
   </div>
   <div class="canvas-wrap">
-    <svg id="drawSvg" width="841" height="595" viewBox="0 0 297 210">
+    <svg id="drawSvg" tabindex="0" width="841" height="595" viewBox="0 0 297 210">
       <rect id="pageBg" width="297" height="210" fill="#ffffff"/>
       <g id="pageGrid" pointer-events="none"></g>
       <g id="objects"></g><g id="temp"></g><g id="handles"></g>
@@ -496,6 +500,7 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
         <button class="mode-btn cut active" data-mode="cut" title="Skær – rød linje"><div class="swatch"></div>Skær</button>
         <button class="mode-btn green" data-mode="green" title="Tegn – grøn linje"><div class="swatch"></div>Tegn</button>
         <button class="mode-btn engrave" data-mode="engrave" title="Graver – sort fyld"><div class="swatch"></div>Graver</button>
+        <button class="mode-btn gray" data-mode="gray" title="Grå – gråt fyld"><div class="swatch"></div>Grå</button>
       </div>
     </div>
     <div class="prop-group hidden" id="scanColorPanel">
@@ -771,9 +776,13 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
   </div>
 </div>
 <input type="file" id="imageFile" accept="image/*,.svg" class="hidden">
+<div id="canvasContextMenu" class="canvas-context-menu" role="menu" aria-label="Indsæt billede" hidden>
+  <button type="button" role="menuitem" id="contextPasteImage">Indsæt billede fra udklipsholder</button>
+  <button type="button" role="menuitem" id="contextImportImage">Indsæt billede fra fil…</button>
+</div>
 <script>
 const SVG_NS='http://www.w3.org/2000/svg';
-const CUT='#FF0000', GREEN='#2d9e5f', ENG='#000000', PREV='rgba(0,0,0,0.15)';
+const CUT='#FF0000', GREEN='#2d9e5f', ENG='#000000', GRAY='#808080', PREV='rgba(0,0,0,0.15)';
 const STROKE_MM = 0.5; // always 0.5 mm stroke
 const SNAP_MM = 3; // snap distance in mm
 
@@ -1395,12 +1404,12 @@ function uid(){return 'obj'+(nextId++)}
 function strokeFor(m){
   // På ScanNCut-måtten er farver låst: ALT er sort kontur, også tidligere fyld/gravering.
   if(isScanNCutPageSize())return ENG;
-  if(m==='engrave')return 'none';
+  if(m==='engrave'||m==='gray')return 'none';
   return m==='green'?GREEN:CUT;
 }
 function fillFor(m){
   if(isScanNCutPageSize())return 'none';
-  return m==='engrave'?ENG:'none';
+  return m==='gray'?GRAY:m==='engrave'?ENG:'none';
 }
 function clearInlinePaint(el){
   if(!el||!el.style)return;
@@ -1432,7 +1441,7 @@ function applyMode(el,m){
 }
 function applyLineMode(el,m){
   clearInlinePaint(el);
-  setSvgPaintImportant(el,'stroke',isScanNCutPageSize()?ENG:(m==='engrave'?ENG:strokeFor(m)));
+  setSvgPaintImportant(el,'stroke',isScanNCutPageSize()?ENG:(m==='gray'?GRAY:m==='engrave'?ENG:strokeFor(m)));
   setSvgPaintImportant(el,'fill','none');
   setSvgPaintImportant(el,'stroke-width',String(STROKE_MM));
   setSvgPaintImportant(el,'stroke-opacity','1');
@@ -2187,6 +2196,8 @@ document.querySelectorAll('.tool-btn').forEach(btn=>{
     if(t==='undo'){undo();return}
     if(t==='clear'){if(confirm('Slet alle objekter?'))clearAll();return}
     if(t==='image'){document.getElementById('imageFile').click();return}
+    // Keep an unfinished curve as an open object when leaving Bézier drawing.
+    if(tool==='bezier' && t!=='bezier')finishBezier(false);
     document.querySelectorAll('.tool-btn').forEach(b=>b.classList.remove('active'));
     btn.classList.add('active');tool=t;
     setStatus({select:'Vælg',rect:'Rektangel',ellipse:'Ellipse',line:'Linje',pen:'Pen',freehand:'Frithånd',bezier:'Bezier',node:'Noder',polygon:'Polygon',ngon:'Reg. polygon ('+regularPolySides+')',text:'Tekst'}[t]||t);
@@ -2311,10 +2322,13 @@ function refreshUI(){
   if(isScanNCutPageSize())updateScanColorControls();
   updateCount();
 }
+function isGrayPaint(value){
+  return /^#808080$|^gray$|^grey$|^rgb\(128[, ]+128[, ]+128\)$/i.test((value||'').trim());
+}
 function detectMode(obj){
   const f=obj.el.getAttribute('fill');
   const hf=f&&f!=='none'&&f!=='transparent';
-  if(hf)return 'engrave';
+  if(hf)return isGrayPaint(f)?'gray':'engrave';
   const s=(obj.el.getAttribute('stroke')||'').toLowerCase();
   if(s===GREEN.toLowerCase())return 'green';
   return 'cut';
@@ -3596,6 +3610,59 @@ function pasteClipboard(){
 const VV_CLIPBOARD_MIME='application/x-vektor-viktor';
 const VV_CLIPBOARD_MARKER='__VEKTOR_VIKTOR_OBJECTS__';
 
+const canvasContextMenu=document.getElementById('canvasContextMenu');
+function closeCanvasContextMenu(restoreFocus=false){
+  if(canvasContextMenu.hidden)return;
+  canvasContextMenu.hidden=true;
+  if(restoreFocus)svg.focus();
+}
+canvasWrap.addEventListener('contextmenu',e=>{
+  if(isTypingTarget(e.target))return;
+  e.preventDefault();
+  canvasContextMenu.hidden=false;
+  const bounds=canvasContextMenu.getBoundingClientRect();
+  canvasContextMenu.style.left=Math.max(0,Math.min(e.clientX,window.innerWidth-bounds.width-4))+'px';
+  canvasContextMenu.style.top=Math.max(0,Math.min(e.clientY,window.innerHeight-bounds.height-4))+'px';
+  canvasContextMenu.querySelector('button').focus();
+});
+document.addEventListener('pointerdown',e=>{
+  if(!canvasContextMenu.contains(e.target))closeCanvasContextMenu();
+});
+canvasContextMenu.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeCanvasContextMenu(true);}
+  if(e.key==='Tab')closeCanvasContextMenu();
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();e.stopPropagation();
+    const buttons=Array.from(canvasContextMenu.querySelectorAll('button'));
+    buttons[(buttons.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus();
+  }
+});
+window.addEventListener('resize',()=>closeCanvasContextMenu());
+canvasWrap.addEventListener('scroll',()=>closeCanvasContextMenu());
+document.getElementById('contextImportImage').addEventListener('click',()=>{
+  closeCanvasContextMenu(true);
+  document.getElementById('imageFile').click();
+});
+document.getElementById('contextPasteImage').addEventListener('click',async()=>{
+  closeCanvasContextMenu(true);
+  try{
+    if(!navigator.clipboard?.read)throw new Error('Clipboard read unavailable');
+    const items=await navigator.clipboard.read();
+    for(const item of items){
+      const type=item.types.find(type=>type.startsWith('image/'));
+      if(type){
+        const blob=await item.getType(type);
+        pushUndo();
+        importRasterBlob(blob);
+        return;
+      }
+    }
+    alert('Der er ikke et billede i udklipsholderen. Kopiér et billede først, eller vælg “Indsæt billede fra fil…”.');
+  }catch(err){
+    alert('Kunne ikke læse udklipsholderen. Brug Ctrl+V (Windows) eller ⌘V (Mac) for at indsætte det kopierede billede, eller vælg “Indsæt billede fra fil…”.');
+  }
+});
+
 document.addEventListener('copy',e=>{
   if(isTypingTarget(e.target) || !selectedIds.length)return;
   copySelected();
@@ -3767,7 +3834,7 @@ document.getElementById('btnFlipV')?.addEventListener('click',()=>flipSelected('
 
 
 function onDown(e){
-  if(e.button===1 || panState)return;
+  if(e.button!==0 || panState)return;
   const pt=svgPt(e);startPt=pt;
   if(tool==='select'){
     // 1) Resize handle?
@@ -4573,8 +4640,8 @@ function commitInlineText(){
   el.setAttribute('data-vv-text',txt);
   el.setAttribute('data-vv-curve-percent','0');
   applyMode(el, currentMode);
-  if(currentMode==='engrave' && !isScanNCutPageSize()){
-    el.setAttribute('fill', ENG);
+  if((currentMode==='engrave'||currentMode==='gray') && !isScanNCutPageSize()){
+    el.setAttribute('fill', fillFor(currentMode));
     el.setAttribute('stroke','none');
   } else {
     el.setAttribute('fill','none');
@@ -7828,7 +7895,7 @@ function drawCanvasTextWithSpacing(ctx,text,x,y,letterSpacing,scale){
 function detectTextMode(textEl){
   const fill=(textEl.getAttribute('fill')||'').toLowerCase();
   const stroke=(textEl.getAttribute('stroke')||'').toLowerCase();
-  if(fill && fill!=='none' && fill!=='transparent') return 'engrave';
+  if(fill && fill!=='none' && fill!=='transparent') return isGrayPaint(fill)?'gray':'engrave';
   if(stroke.includes('2d9e') || stroke.includes('green') || stroke==='#2d9e5f') return 'green';
   return 'cut';
 }
@@ -8316,7 +8383,7 @@ function loadEditableProject(data){
   const pageSelect=document.getElementById('pageSize');
   if(pageSelect)pageSelect.value=wantedPage;
 
-  currentMode=['cut','green','engrave'].includes(data.currentMode)?data.currentMode:'cut';
+  currentMode=['cut','green','engrave','gray'].includes(data.currentMode)?data.currentMode:'cut';
   if(isScanNCutPageSize())currentMode='cut';
 
   let maxCounter=0;
