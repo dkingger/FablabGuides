@@ -340,7 +340,7 @@ body.mini-mode .props>h2::after{content:' · Mini';color:var(--accent);font-weig
 body.mini-mode #noSelection p{font-size:.82rem;line-height:1.55}
 body.mini-mode #noSelection p br:nth-of-type(2){display:none}
 /* Mini-skiftet skal altid kunne ses, også når topbaren er fyldt. */
-header{padding-right:128px!important}
+header{padding:10px 180px 10px 14px!important;flex-wrap:wrap;height:auto;min-height:58px;flex-shrink:0}
 header .hint{display:none!important}
 .mini-toggle{
   position:absolute;right:10px;top:14px;z-index:80;
@@ -356,7 +356,7 @@ header .hint{display:none!important}
 .mini-toggle:hover{background:#108858!important;color:#fff!important;border-color:#4ad89a!important}
 body.mini-mode .mini-toggle{background:#fff!important;color:#17212b!important;border-color:#fff!important;box-shadow:0 5px 16px rgba(0,0,0,.2)}
 body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!important}
-@media(max-width:1100px){body.mini-mode .toolbar{width:92px}body.mini-mode .tool-btn{width:76px}.mini-toggle{min-width:90px;font-size:.64rem}header{padding-right:116px!important}}
+@media(max-width:1100px){body.mini-mode .toolbar{width:92px}body.mini-mode .tool-btn{width:76px}.mini-toggle{min-width:90px;font-size:.64rem}header{padding-right:160px!important}}
 
 </style>
 </head>
@@ -365,7 +365,7 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
   <a href="https://www.fablabguides.dk/" class="header-btn back-btn" title="Tilbage til FabLab Guides" aria-label="Tilbage til FabLab Guides">
     <svg viewBox="0 0 24 24" width="20" height="20"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </a>
-  <h1><span class="logo">V</span> <span id="appTitleName">Vektor-Viktor</span> <span class="version-badge">v2.06</span></h1>
+  <h1><span class="logo">V</span> <span id="appTitleName">Vektor-Viktor</span> <span class="version-badge">v2.07</span></h1>
   <div class="project-name-wrap">
     <label for="projectName">Projekt</label>
     <input type="text" id="projectName" value="Mit projekt" placeholder="Projektnavn" spellcheck="false" autocomplete="off">
@@ -397,6 +397,9 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
 
   <button type="button" id="btnSnap" class="header-btn" title="Snap til hjørner/midtpunkter (magnet)">
     <svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 7h4v4H7zM13 7h4v4h-4zM7 13h4v4H7zM15 15l4 4M15 19l4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button type="button" id="btnHome" class="header-btn" title="Centrér arbejdsområdet og zoom til 100 %" aria-label="Centrér arbejdsområdet og zoom til 100 %">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v11h5v-7h4v7h5V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <span class="hint">Rød/grøn = linje · Sort = fyld · Zoom med scroll</span>
   <button type="button" id="btnMiniMode" class="header-btn wide mini-toggle" title="Skift til en enklere børnevenlig version">Vektor-Viktor Mini</button>
@@ -479,7 +482,7 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
           <option value="system-ui, sans-serif" style="font-family:system-ui,sans-serif">System</option>
         </select>
         <label>Skriftstørrelse</label>
-        <input type="number" id="propFontSize" class="prop-select" min="8" max="400" step="1" value="28" style="margin-bottom:0">
+        <input type="number" id="propFontSize" class="prop-select" min="0" max="400" step="any" value="28" style="margin-bottom:0">
         <label style="margin-top:8px">Tekst</label>
         <input type="text" id="propTextContent" class="prop-select" placeholder="Tekst..." style="margin-bottom:6px">
         <label>Tekstbue (%)</label>
@@ -1319,6 +1322,8 @@ function zoomReset(){
   applyZoomSize();
   centerCanvasView();
 }
+
+document.getElementById('btnHome').addEventListener('click',zoomReset);
 
 // Scrollhjulet zoomer altid mod musemarkøren – også hvis markøren står lige uden for papiret.
 const canvasWrap=document.querySelector('.canvas-wrap');
@@ -2395,7 +2400,7 @@ function applyLiveTextFont(obj, rebuildCurve=false){
     t.setAttribute('font-family','inherit');
     t.setAttribute('text-rendering','geometricPrecision');
   });
-  const size=Math.max(1,parseFloat(el.getAttribute('font-size'))||12);
+  const size=positiveFontSize(el.getAttribute('font-size'),12);
   const weight=el.getAttribute('font-weight')||'normal';
   const style=el.getAttribute('font-style')||'normal';
   const content=textRawContent(obj)||' ';
@@ -2428,7 +2433,7 @@ function rebuildCurvedText(obj){
     el.textContent=content;
     return;
   }
-  const fs=Math.max(1,parseFloat(el.getAttribute('font-size'))||12);
+  const fs=positiveFontSize(el.getAttribute('font-size'),12);
   const x=parseFloat(el.getAttribute('x'))||0;
   const y=parseFloat(el.getAttribute('y'))||0;
   const anchor=(el.getAttribute('text-anchor')||'start').toLowerCase();
@@ -2860,7 +2865,7 @@ function resizeObject(obj, handle, mx, my, origin, uniform, baseTransform){
   } else if(obj.type==='text'){
     obj.el.setAttribute('x', x);
     obj.el.setAttribute('y', y + h * 0.8);
-    const fs = Math.max(8, h * 0.85);
+    const fs = positiveFontSize(h * 0.85);
     obj.el.setAttribute('font-size', fs);
   } else if(obj.type==='line'){
     // resize by moving endpoints toward corners
@@ -3472,7 +3477,7 @@ function applyProps(saveUndo){
   else if(obj.type==='rect'){obj.el.setAttribute('x',x);obj.el.setAttribute('y',y);obj.el.setAttribute('width',w);obj.el.setAttribute('height',h)}
   else if(obj.type==='ellipse'){obj.el.setAttribute('cx',x+w/2);obj.el.setAttribute('cy',y+h/2);obj.el.setAttribute('rx',w/2);obj.el.setAttribute('ry',h/2)}
   else if(obj.type==='image'){obj.el.setAttribute('x',x);obj.el.setAttribute('y',y);obj.el.setAttribute('width',w);obj.el.setAttribute('height',h)}
-  else if(obj.type==='text'){obj.el.setAttribute('x',x);obj.el.setAttribute('y',y+h*0.8);obj.el.setAttribute('font-size',Math.max(8,h*0.85))}
+  else if(obj.type==='text'){obj.el.setAttribute('x',x);obj.el.setAttribute('y',y+h*0.8);obj.el.setAttribute('font-size',positiveFontSize(h*0.85))}
   else if(obj.type==='line'){
     const x1=parseFloat(obj.el.getAttribute('x1')),y1=parseFloat(obj.el.getAttribute('y1'));
     const x2=parseFloat(obj.el.getAttribute('x2')),y2=parseFloat(obj.el.getAttribute('y2'));
@@ -3506,13 +3511,21 @@ function setTranslate(obj,dx,dy){
   el.addEventListener('change',()=>applyProps(true));
 }});
 
+function positiveFontSize(value,fallback=28){
+  const size=parseFloat(value);
+  return Number.isFinite(size)&&size>0?size:fallback;
+}
 function applyTextProps(saveUndo){
   if(selectedIds.length!==1)return;
   const obj=objects.find(o=>o.id===selectedIds[0]);
   if(!obj||obj.type!=='text')return;
+  const sizeInput=document.getElementById('propFontSize');
+  const size=Number(sizeInput.value);
+  const valid=Number.isFinite(size)&&size>0;
+  sizeInput.setCustomValidity(valid?'':'Skriftstørrelsen skal være større end 0.');
+  if(!valid){if(saveUndo)sizeInput.reportValidity();return;}
   if(saveUndo)pushUndo();
   const font=document.getElementById('propFont').value;
-  const size=Math.max(8,parseFloat(document.getElementById('propFontSize').value)||28);
   const content=document.getElementById('propTextContent').value;
   const curve=Math.max(-100,Math.min(100,parseFloat(document.getElementById('propTextCurve').value)||0));
   obj.el.setAttribute('font-family',font);
@@ -4631,7 +4644,7 @@ function commitInlineText(){
   el.setAttribute('x', x);
   el.setAttribute('y', y);
   const chosenFont=document.getElementById('propFont')?.value || 'Arial, Helvetica, sans-serif';
-  const chosenSize=Math.max(8,parseFloat(document.getElementById('propFontSize')?.value)||28);
+  const chosenSize=positiveFontSize(document.getElementById('propFontSize')?.value);
   el.setAttribute('font-size',String(chosenSize));
   el.setAttribute('font-family',chosenFont);
   el.style.setProperty('font-family',chosenFont,'important');
@@ -7905,7 +7918,7 @@ function curvedTextOutlinePath(textEl){
   if(!spans.length)return null;
   let bb;
   try{bb=textEl.getBBox();}catch(_){return null;}
-  const fs=Math.max(1,firstSvgNumber(textEl.getAttribute('font-size')||'12',12));
+  const fs=positiveFontSize(firstSvgNumber(textEl.getAttribute('font-size')||'12',12),12);
   const padding=Math.max(2,fs*0.2);
   const minX=bb.x-padding,minY=bb.y-padding,maxX=bb.x+bb.width+padding,maxY=bb.y+bb.height+padding;
   const maxPixels=6000;
@@ -7949,7 +7962,7 @@ function textOutlinePath(textEl){
   }catch(_){ text=''; }
   if(!text.trim()) return null;
 
-  const fontSize=Math.max(1, firstSvgNumber(textEl.getAttribute('font-size')||getSvgStyleValue(textEl,'font-size','28'), 28));
+  const fontSize=positiveFontSize(firstSvgNumber(textEl.getAttribute('font-size')||getSvgStyleValue(textEl,'font-size','28'), 28));
   const family=textEl.getAttribute('font-family') || getSvgStyleValue(textEl,'font-family','Arial, Helvetica, sans-serif') || 'Arial, Helvetica, sans-serif';
   const weight=textEl.getAttribute('font-weight') || getSvgStyleValue(textEl,'font-weight','normal') || 'normal';
   const style=textEl.getAttribute('font-style') || 'normal';
@@ -8289,7 +8302,7 @@ function serializeEditableProject(){
   return {
     format:'Vektor-Viktor Project',
     formatVersion:1,
-    appVersion:'2.06',
+    appVersion:'2.07',
     savedAt:new Date().toISOString(),
     projectName:(document.getElementById('projectName')?.value||'Mit projekt').trim()||'Mit projekt',
     pageSize,
