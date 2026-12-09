@@ -384,7 +384,7 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
   <a href="https://www.fablabguides.dk/" class="header-btn back-btn" title="Tilbage til FabLab Guides" aria-label="Tilbage til FabLab Guides">
     <svg viewBox="0 0 24 24" width="20" height="20"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </a>
-  <h1><span class="logo">V</span> <span id="appTitleName">Vektor-Viktor</span> <span class="version-badge">v2.10</span></h1>
+  <h1><span class="logo">V</span> <span id="appTitleName">Vektor-Viktor</span> <span class="version-badge">v2.11</span></h1>
   <div class="project-name-wrap">
     <label for="projectName">Projekt</label>
     <input type="text" id="projectName" value="Mit projekt" placeholder="Projektnavn" spellcheck="false" autocomplete="off">
@@ -6891,8 +6891,13 @@ document.getElementById('imageFile').addEventListener('change',e=>{
       pushUndo();
       const ids=sel.map(o=>o.id);
       ids.forEach(id=>{const i=objects.findIndex(o=>o.id===id);if(i>=0){objects[i].el.remove();objects.splice(i,1);}});
-      const newIds=result.map(path=>addObject('path',path,{mode:currentMode,exactBoolean:true},true));
-      selectedIds=newIds;updateCount();refreshUI();
+      const compound=document.createElementNS(SVG_NS,'path');
+      compound.setAttribute('d',result.map(path=>path.getAttribute('d')).join(' '));
+      compound.setAttribute('fill-rule','evenodd');
+      compound.setAttribute('clip-rule','evenodd');
+      applyMode(compound,currentMode);
+      const id=addObject('path',compound,{mode:currentMode,exactBoolean:true,booleanCompound:true},true);
+      selectedIds=[id];updateCount();refreshUI();
       return true;
     }
 
@@ -6983,6 +6988,151 @@ document.getElementById('imageFile').addEventListener('change',e=>{
       return d+' Z';
     }
 
+    // Union a closed path and an axis-aligned rectangle using even-odd holes.
+    // Split Béziers with de Casteljau: surviving curves keep their exact shape.
+    function tryVectorTracedRectUnion(sel){
+      if(sel.length!==2)return false;
+      const rectObj=sel.find(o=>o.type==='rect'),artObj=sel.find(o=>o!==rectObj);
+      if(!rectObj||!artObj||!['path','traced'].includes(artObj.type))return false;
+      const rect=rectObj.el,art=artObj.el;
+      if((+rect.getAttribute('rx')||0)>0||(+rect.getAttribute('ry')||0)>0)return false;
+      const rm=matrixRelativeToObjects(rect),am=matrixRelativeToObjects(art);
+      if(!rm||!am||Math.abs(rm.b)>1e-8||Math.abs(rm.c)>1e-8)return false;
+      const x=+rect.getAttribute('x')||0,y=+rect.getAttribute('y')||0;
+      const w=+rect.getAttribute('width')||0,h=+rect.getAttribute('height')||0;
+      const xmin=Math.min(rm.a*x+rm.e,rm.a*(x+w)+rm.e),xmax=Math.max(rm.a*x+rm.e,rm.a*(x+w)+rm.e);
+      const ymin=Math.min(rm.d*y+rm.f,rm.d*(y+h)+rm.f),ymax=Math.max(rm.d*y+rm.f,rm.d*(y+h)+rm.f);
+      const determinant=am.a*am.d-am.b*am.c;
+      if(w<=0||h<=0||xmax-xmin<1e-8||ymax-ymin<1e-8||Math.abs(determinant)<1e-12)return false;
+      const map=p=>({x:am.a*p.x+am.c*p.y+am.e,y:am.b*p.x+am.d*p.y+am.f});
+      const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+      const source=[];
+      try{
+        const subs=fcmShapeSubpaths(art);
+        if(!subs.length||subs.some(s=>!s.closed))return false;
+        for(const sub of subs){
+          let start=map(sub.start),p=start;
+          for(const s of sub.segments){
+            const q=map(s.end);
+            if(s.type==='C')source.push({p,q,c1:map(s.c1),c2:map(s.c2)});
+            else if(distance(p,q)>1e-9)source.push({p,q});
+            p=q;
+          }
+          if(distance(p,start)>1e-9)source.push({p,q:start});
+        }
+      }catch(_){return false;}
+      if(!source.length)return false;
+      const refuse=message=>{alert(message||'Figurerne kunne ikke forenes sikkert. Begge originaler er bevaret. Prøv lidt større overlap.');return true;};
+      if(source.length>26000)return refuse('Figuren er for kompliceret til sikker vektor-Foren. Originalerne er bevaret.');
+      const insideRect=p=>p.x>xmin+1e-8&&p.x<xmax-1e-8&&p.y>ymin+1e-8&&p.y<ymax-1e-8;
+      const insideArt=p=>{
+        let parity=false;
+        for(const segment of source)for(const t of roots(segment,'y',p.y)){
+          if(at(segment,t).x<=p.x)continue;
+          const before=t>1e-9?at(segment,Math.max(0,t-1e-6)).y>p.y:false;
+          const after=t<1-1e-9?at(segment,Math.min(1,t+1e-6)).y>p.y:false;
+          // Half-open endpoints count shared vertices once; tangencies twice
+          // or not at all. Either leaves the even-odd parity unchanged.
+          if(before!==after)parity=!parity;
+        }
+        return parity;
+      };
+      const mix=(p,q,t)=>({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t});
+      const split=(s,t)=>{
+        if(!s.c1){const mid=mix(s.p,s.q,t);return [{p:s.p,q:mid},{p:mid,q:s.q}];}
+        const a=mix(s.p,s.c1,t),b=mix(s.c1,s.c2,t),c=mix(s.c2,s.q,t);
+        const d=mix(a,b,t),e=mix(b,c,t),mid=mix(d,e,t);
+        return [{p:s.p,c1:a,c2:d,q:mid},{p:mid,c1:e,c2:c,q:s.q}];
+      };
+      const at=(s,t)=>s.c1?split(s,t)[0].q:mix(s.p,s.q,t);
+      const part=(s,t0,t1)=>{
+        if(t0===0&&t1===1)return s;
+        const left=t1<1?split(s,t1)[0]:s;
+        return t0>0?split(left,t0/t1)[1]:left;
+      };
+      const unique=ts=>ts.sort((a,b)=>a-b).filter((t,i,a)=>i===0||t-a[i-1]>1e-9);
+      // Roots of one Bézier coordinate against a rectangle side. Subdivide at
+      // derivative roots so bisection also finds crossings on looping curves.
+      const roots=(s,axis,value)=>{
+        if(!s.c1){
+          const delta=s.q[axis]-s.p[axis];
+          if(Math.abs(delta)<1e-12)return [];
+          const t=(value-s.p[axis])/delta;
+          return t>=-1e-10&&t<=1+1e-10?[Math.max(0,Math.min(1,t))]:[];
+        }
+        const v=[s.p[axis],s.c1[axis],s.c2[axis],s.q[axis]];
+        if(Math.min(...v)>value+1e-9||Math.max(...v)<value-1e-9)return [];
+        const a=-v[0]+3*v[1]-3*v[2]+v[3],b=3*v[0]-6*v[1]+3*v[2],c=-3*v[0]+3*v[1],d=v[0]-value;
+        const f=t=>((a*t+b)*t+c)*t+d,cuts=[0,1];
+        if(Math.abs(a)<1e-12){if(Math.abs(b)>1e-12)cuts.push(-c/(2*b));}
+        else{
+          const disc=4*b*b-12*a*c;
+          if(disc>=0){cuts.push((-2*b-Math.sqrt(disc))/(6*a),(-2*b+Math.sqrt(disc))/(6*a));}
+        }
+        const intervals=unique(cuts.filter(t=>t>=0&&t<=1)),found=[];
+        for(const t of intervals)if(Math.abs(f(t))<1e-9)found.push(t);
+        for(let i=1;i<intervals.length;i++){
+          let lo=intervals[i-1],hi=intervals[i],flo=f(lo);
+          if(flo*f(hi)>=0)continue;
+          for(let j=0;j<52;j++){const mid=(lo+hi)/2,fmid=f(mid);if(flo*fmid<=0)hi=mid;else{lo=mid;flo=fmid;}}
+          found.push((lo+hi)/2);
+        }
+        return unique(found);
+      };
+      const corners=[{x:xmin,y:ymin},{x:xmax,y:ymin},{x:xmax,y:ymax},{x:xmin,y:ymax}];
+      const sides=corners.map((p,i)=>({p,q:corners[(i+1)%4],cuts:[0,1]}));
+      let crossings=0,coincident=false;
+      const pieces=[];
+      for(const s of source){
+        const cuts=[0,1];
+        sides.forEach(side=>{
+          const axis=side.p.x===side.q.x?'x':'y',other=axis==='x'?'y':'x',value=side.p[axis];
+          const controls=s.c1?[s.p,s.c1,s.c2,s.q]:[s.p,s.q];
+          if(controls.every(p=>Math.abs(p[axis]-value)<1e-9)&&Math.max(...controls.map(p=>p[other]))>Math.min(side.p[other],side.q[other])+1e-9&&Math.min(...controls.map(p=>p[other]))<Math.max(side.p[other],side.q[other])-1e-9)coincident=true;
+          for(const t of roots(s,axis,value)){
+            const p=at(s,t),u=(p[other]-side.p[other])/(side.q[other]-side.p[other]);
+            if(u<-1e-9||u>1+1e-9)continue;
+            cuts.push(t);side.cuts.push(Math.max(0,Math.min(1,u)));crossings++;
+          }
+        });
+        const ts=unique(cuts);
+        for(let i=1;i<ts.length;i++)if(!insideRect(at(s,(ts[i-1]+ts[i])/2)))pieces.push(part(s,ts[i-1],ts[i]));
+      }
+      // Coincident edges need different ownership rules; retain the originals
+      // instead of silently falling back to rasterization of these curves.
+      if(coincident)return refuse();
+      if(!crossings&&!insideArt({x:(xmin+xmax)/2,y:(ymin+ymax)/2})&&!source.some(s=>insideRect(s.p)))return refuse('Figurerne skal overlappe for at kunne forenes. Begge originaler er bevaret.');
+      for(const side of sides){
+        const ts=unique(side.cuts);
+        for(let i=1;i<ts.length;i++)if(!insideArt(mix(side.p,side.q,(ts[i-1]+ts[i])/2)))pieces.push({p:mix(side.p,side.q,ts[i-1]),q:mix(side.p,side.q,ts[i])});
+      }
+      const key=p=>Math.round(p.x*100000)+','+Math.round(p.y*100000),adj=new Map();
+      pieces.forEach((s,i)=>{for(const p of [s.p,s.q]){const k=key(p);if(!adj.has(k))adj.set(k,[]);adj.get(k).push(i);}});
+      if(!pieces.length||[...adj.values()].some(edges=>edges.length!==2))return refuse();
+      const used=new Set(),loops=[];
+      for(let i=0;i<pieces.length;i++){
+        if(used.has(i))continue;
+        let index=i,p=pieces[i].p,first=key(p);const loop=[];
+        do{
+          if(used.has(index))return refuse();
+          used.add(index);const s=pieces[index],forward=key(s.p)===key(p);
+          const edge=forward?s:{p:s.q,q:s.p,...(s.c1?{c1:s.c2,c2:s.c1}:{})};
+          loop.push(edge);p=edge.q;
+          if(key(p)===first)break;
+          index=(adj.get(key(p))||[]).find(j=>!used.has(j));
+          if(index===undefined)return refuse();
+        }while(loop.length<=pieces.length);
+        if(key(p)!==first)return refuse();
+        loops.push(loop);
+      }
+      const f=fmtPathNum,xy=p=>f(p.x)+' '+f(p.y);
+      const d=loops.map(loop=>'M '+xy(loop[0].p)+' '+loop.map(s=>s.c1?'C '+xy(s.c1)+' '+xy(s.c2)+' '+xy(s.q):'L '+xy(s.q)).join(' ')+' Z').join(' ');
+      const path=document.createElementNS(SVG_NS,'path');path.setAttribute('d',d);path.setAttribute('fill-rule','evenodd');path.setAttribute('clip-rule','evenodd');applyMode(path,currentMode);
+      pushUndo();sel.forEach(o=>{const i=objects.indexOf(o);if(i>=0){o.el.remove();objects.splice(i,1);}});
+      const id=addObject('traced',path,{mode:currentMode,vectorBoolean:true,booleanCompound:true},true);
+      selectedIds=[id];updateCount();refreshUI();return true;
+    }
+
     function doBoolean(op) {
       if (selectedIds.length < 2) return;
       let sel = selectedIds.map(id => objects.find(o => o.id === id)).filter(Boolean);
@@ -7000,6 +7150,7 @@ document.getElementById('imageFile').addEventListener('change',e=>{
 
       // Rektangler forenes eksakt som vektorer. Det bevarer mål og 90° hjørner 1:1.
       if(op==='union' && exactRectUnion(sel)) return;
+      if(op==='union' && tryVectorTracedRectUnion(sel)) return;
 
       // Bake transforms so path coords match visual (traced + resized)
       sel.forEach(o => {
@@ -7368,12 +7519,14 @@ document.getElementById('imageFile').addEventListener('change',e=>{
         if (i >= 0) { objects[i].el.remove(); objects.splice(i, 1); }
       });
 
-      const newIds = [];
-      resultPaths.forEach(path => {
-        const id = addObject('traced', path, { mode: currentMode }, true);
-        newIds.push(id);
-      });
-      selectedIds = newIds;
+      // Keep outer contours and holes together for later boolean operations.
+      const compound=document.createElementNS(SVG_NS,'path');
+      compound.setAttribute('d',resultPaths.map(path=>path.getAttribute('d')).join(' '));
+      compound.setAttribute('fill-rule','evenodd');
+      compound.setAttribute('clip-rule','evenodd');
+      applyMode(compound,currentMode);
+      const id=addObject('traced',compound,{mode:currentMode,booleanCompound:true},true);
+      selectedIds=[id];
       updateCount();
       refreshUI();
     }
@@ -8616,7 +8769,7 @@ function serializeEditableProject(){
   return {
     format:'Vektor-Viktor Project',
     formatVersion:1,
-    appVersion:'2.10',
+    appVersion:'2.11',
     savedAt:new Date().toISOString(),
     projectName:(document.getElementById('projectName')?.value||'Mit projekt').trim()||'Mit projekt',
     pageSize,
