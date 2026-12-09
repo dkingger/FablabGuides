@@ -358,6 +358,25 @@ body.mini-mode .mini-toggle{background:#fff!important;color:#17212b!important;bo
 body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!important}
 @media(max-width:1100px){body.mini-mode .toolbar{width:92px}body.mini-mode .tool-btn{width:76px}.mini-toggle{min-width:90px;font-size:.64rem}header{padding-right:160px!important}}
 
+/* V2.06: webcam direct-to-canvas capture. The stream never leaves this browser. */
+.tool-btn[data-tool="camera"]{color:#187b51}
+.tool-btn[data-tool="camera"]:hover{background:#e2f6e9;color:#075f3d}
+.camera-modal{position:relative;max-width:660px;max-height:min(94vh,850px);overflow-y:auto}
+.camera-modal h2{padding-right:28px}
+.camera-stage{position:relative;background:#16231c;border-radius:12px;overflow:hidden;aspect-ratio:4 / 3;max-height:min(53vh,440px);min-height:170px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.camera-stage video,.camera-stage canvas{display:block;width:100%;height:100%;object-fit:contain}
+.camera-stage canvas.hidden,.camera-stage video.hidden{display:none!important}
+.camera-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:25px;color:#eff6f0;font-size:.9rem;text-align:center;line-height:1.5;pointer-events:none}
+.camera-empty.hidden{display:none!important}
+.camera-status{min-height:35px;padding:7px 10px;background:#eef7f0;border:1px solid #d0e7d6;border-radius:7px;color:#2b5540;font-size:.76rem;line-height:1.4;margin-bottom:10px}
+.camera-status.error{background:#fff2e6;border-color:#efc9a7;color:#7c3b19}
+.camera-options{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:9px 0}
+.camera-options .btn{width:auto;min-width:115px;flex:1}
+.camera-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.camera-actions .btn{flex:1 1 175px;width:auto;min-width:130px}
+.camera-actions .btn:disabled,.camera-options .btn:disabled{opacity:.45;cursor:not-allowed}
+.camera-tip{font-size:.72rem!important;line-height:1.5;margin-top:10px!important;margin-bottom:0!important}
+@media(max-width:560px){.camera-modal{padding:14px;width:96%}.camera-stage{min-height:150px}.camera-options .btn{min-width:90px}.camera-actions .btn{flex:1 1 140px}}
 </style>
 </head>
 <body>
@@ -365,7 +384,7 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
   <a href="https://www.fablabguides.dk/" class="header-btn back-btn" title="Tilbage til FabLab Guides" aria-label="Tilbage til FabLab Guides">
     <svg viewBox="0 0 24 24" width="20" height="20"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </a>
-  <h1><span class="logo">V</span> <span id="appTitleName">Vektor-Viktor</span> <span class="version-badge">v2.07</span></h1>
+  <h1><span class="logo">V</span> <span id="appTitleName">Vektor-Viktor</span> <span class="version-badge">v2.10</span></h1>
   <div class="project-name-wrap">
     <label for="projectName">Projekt</label>
     <input type="text" id="projectName" value="Mit projekt" placeholder="Projektnavn" spellcheck="false" autocomplete="off">
@@ -395,7 +414,7 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
     <option value="ScanNCut">ScanNCut (300×300)</option>
   </select>
 
-  <button type="button" id="btnSnap" class="header-btn" title="Snap til hjørner/midtpunkter (magnet)">
+  <button type="button" id="btnSnap" class="header-btn" title="Snap (magnet): fra" aria-label="Slå Snap til" aria-pressed="false">
     <svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 7h4v4H7zM13 7h4v4h-4zM7 13h4v4H7zM15 15l4 4M15 19l4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <button type="button" id="btnHome" class="header-btn" title="Centrér arbejdsområdet og zoom til 100 %" aria-label="Centrér arbejdsområdet og zoom til 100 %">
@@ -413,6 +432,7 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
     <button class="tool-btn" data-tool="rect" title="Rektangel" aria-label="Rektangel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/></svg><span class="tip">Rektangel</span></button>
     <button class="tool-btn" data-tool="ellipse" title="Ellipse" aria-label="Ellipse"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="7"/></svg><span class="tip">Ellipse</span></button>
     <button class="tool-btn" data-tool="line" title="Linje" aria-label="Linje"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="19" x2="19" y2="5"/></svg><span class="tip">Linje</span></button>
+    <button class="tool-btn" data-tool="measure" title="Lineal: mål mellem to punkter i mm" aria-label="Lineal, mål afstand i mm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17L17 4l3 3L7 20z"/><path d="m9 12 2 2m1-5 2 2m1-5 2 2"/></svg><span class="tip">Lineal</span></button>
     <button class="tool-btn" data-tool="pen" title="Pen (klik-klik)" aria-label="Pen (klik-klik)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11a2 2 0 0 0-3-3L5 16l-1 4z"/></svg><span class="tip">Pen (klik-klik)</span></button>
     <button class="tool-btn" data-tool="freehand" title="Frithånd" aria-label="Frithånd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c4-6 6-4 8-2s5 3 10-6"/></svg><span class="tip">Frithånd</span></button>
     <button class="tool-btn" data-tool="bezier" title="Bezier" aria-label="Bezier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18C4 10 10 6 12 6s8 4 8 12"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/><circle cx="12" cy="6" r="1.5" fill="currentColor"/><circle cx="20" cy="18" r="1.5" fill="currentColor"/></svg><span class="tip">Bezier</span></button>
@@ -422,6 +442,7 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
     <button class="tool-btn" data-tool="text" title="Tekst" aria-label="Tekst"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg><span class="tip">Tekst</span></button>
     <div class="tool-sep"></div>
     <button class="tool-btn" data-tool="image" title="Importer billede/SVG" aria-label="Importer billede eller SVG"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 16l5-4 4 3 5-5 4 4"/></svg><span class="tip">Importer billede/SVG</span></button>
+    <button class="tool-btn" data-tool="camera" title="Tag billede med webcam" aria-label="Tag billede med kamera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13.5" r="4"/><path d="M17.5 9.5h.01"/></svg><span class="tip">Kamera</span></button>
     <button class="tool-btn" data-tool="offset" title="Forskudt linje" aria-label="Forskudt linje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h8a4 4 0 0 1 4 4v8"/><path d="M5 9h7a3 3 0 0 1 3 3v7"/><path d="M3 13h5a3 3 0 0 1 3 3v5"/></svg><span class="tip">Forskudt linje</span></button>
     <button class="tool-btn" data-tool="array" title="Array (mangegør)" aria-label="Array (mangegør)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span class="tip">Array (mangegør)</span></button>
     <div class="tool-sep"></div>
@@ -647,6 +668,31 @@ body.mini-mode .mini-toggle:hover{background:#e9eef2!important;color:#17212b!imp
     </div>
   </div>
 </div>
+<div class="modal-overlay" id="cameraModal" aria-hidden="true">
+  <div class="modal camera-modal" role="dialog" aria-modal="true" aria-labelledby="cameraTitle">
+    <button type="button" class="modal-close" id="cameraClose" aria-label="Luk kamera">×</button>
+    <h2 id="cameraTitle">📷 Tag billede</h2>
+    <p>Fotografér en tegning, silhuet eller genstand, og læg billedet direkte på tegnefladen. Du kan også gå direkte videre til billedsporing.</p>
+    <div class="camera-stage" id="cameraStage">
+      <video id="cameraVideo" autoplay playsinline muted aria-label="Live billede fra kamera"></video>
+      <canvas id="cameraCapture" class="hidden" aria-label="Det optagne billede"></canvas>
+      <div class="camera-empty" id="cameraEmpty">Forbinder til kameraet…</div>
+    </div>
+    <div class="camera-status" id="cameraStatus" role="status" aria-live="polite">Kameraet startes, når du åbner dette vindue.</div>
+    <div class="camera-options">
+      <button type="button" class="btn btn-secondary" id="cameraSwitch" title="Skift mellem for- og bagkamera">Skift kamera</button>
+      <button type="button" class="btn btn-secondary" id="cameraRetry">Prøv kamera igen</button>
+      <button type="button" class="btn btn-secondary" id="cameraChooseFile">Vælg et billede</button>
+    </div>
+    <div class="camera-actions">
+      <button type="button" class="btn btn-primary" id="cameraShoot" disabled>📸 Tag billede</button>
+      <button type="button" class="btn btn-secondary hidden" id="cameraRetake">Tag igen</button>
+      <button type="button" class="btn btn-secondary hidden" id="cameraInsert">Indsæt billede</button>
+      <button type="button" class="btn btn-primary hidden" id="cameraTrace">Indsæt og spor</button>
+    </div>
+    <p class="camera-tip">Tip: Læg tegningen på et lyst bord med godt lys og hold kameraet lige over. Billedet behandles lokalt og sendes ikke til en server. Kameratilladelse kræver normalt HTTPS eller localhost.</p>
+  </div>
+</div>
 <div class="modal-overlay" id="traceModal">
   <div class="modal">
     <h2>Spor billede til vektor</h2>
@@ -809,6 +855,68 @@ function svgPt(e){
   return snapEnabled ? snapPoint(p) : p;
 }
 
+// Lineal: en midlertidig hjælpegrafik. Kun #temp, aldrig #objects eller projektets geometri.
+// Et klik sætter A; det næste sætter B. Derefter starter næste klik en ny måling.
+let rulerStart=null,rulerEnd=null,rulerFinished=false;
+function clearRulerMeasurement(){
+  rulerStart=null;
+  rulerEnd=null;
+  rulerFinished=false;
+  document.getElementById('vvRulerOverlay')?.remove();
+}
+function showRulerMeasurement(){
+  let overlay=document.getElementById('vvRulerOverlay');
+  if(!rulerStart||!rulerEnd){overlay?.remove();return;}
+  if(!overlay){
+    overlay=document.createElementNS(SVG_NS,'g');
+    overlay.id='vvRulerOverlay';
+    overlay.setAttribute('pointer-events','none');
+    tempG.appendChild(overlay);
+  }
+  overlay.replaceChildren();
+  const mmPerPx=1/(BASE_PPM*Math.max(0.01,zoomLevel));
+  const make=(tag,attrs)=>{
+    const el=document.createElementNS(SVG_NS,tag);
+    Object.entries(attrs).forEach(([name,val])=>el.setAttribute(name,String(val)));
+    overlay.appendChild(el);
+    return el;
+  };
+  const a=rulerStart,b=rulerEnd;
+  const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy);
+  make('line',{'x1':a.x,'y1':a.y,'x2':b.x,'y2':b.y,'stroke':'#1378d3',
+    'stroke-width':2,'vector-effect':'non-scaling-stroke','stroke-linecap':'round'});
+  [a,b].forEach((p,i)=>{
+    make('circle',{'cx':p.x,'cy':p.y,'r':5.5*mmPerPx,'fill':i===0?'#1465b0':'#1378d3',
+      'stroke':'#ffffff','stroke-width':1.5,'vector-effect':'non-scaling-stroke'});
+    make('circle',{'cx':p.x,'cy':p.y,'r':1.6*mmPerPx,'fill':'#ffffff'});
+  });
+  if(dist<0.001)return;
+  const label=dist.toFixed(1)+' mm';
+  const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2-18*mmPerPx;
+  const height=25*mmPerPx,width=(12+label.length*8.2)*mmPerPx;
+  make('rect',{'x':cx-width/2,'y':cy-height/2,'width':width,'height':height,
+    'rx':6*mmPerPx,'fill':'#f6fbff','stroke':'#1378d3',
+    'stroke-width':1,'vector-effect':'non-scaling-stroke'});
+  const text=make('text',{'x':cx,'y':cy,'fill':'#104b81','text-anchor':'middle',
+    'dominant-baseline':'central','font-family':'Arial, sans-serif','font-weight':'700',
+    'font-size':12*mmPerPx});
+  text.textContent=label;
+}
+function rulerClick(pt){
+  if(!rulerStart||rulerFinished){
+    rulerStart={x:pt.x,y:pt.y};
+    rulerEnd={...rulerStart};
+    rulerFinished=false;
+    setStatus('Lineal: klik på slutpunktet');
+  }else{
+    rulerEnd={x:pt.x,y:pt.y};
+    rulerFinished=true;
+    const dist=Math.hypot(rulerEnd.x-rulerStart.x,rulerEnd.y-rulerStart.y);
+    setStatus('Lineal: '+dist.toFixed(1)+' mm · klik for ny måling');
+  }
+  showRulerMeasurement();
+}
+
 function collectSnapTargets(excludeIds){
   const pts = [];
   const ex = excludeIds || [];
@@ -893,11 +1001,25 @@ function snapMoveDelta(obj, dx, dy, excludeIds){
 }
 
 
-document.getElementById('btnSnap')?.addEventListener('click',()=>{
-  snapEnabled = !snapEnabled;
-  document.getElementById('btnSnap').classList.toggle('active', snapEnabled);
-  if(!snapEnabled) hideSnapMarker();
-});
+function updateSnapButtons(){
+  ['btnSnap'].forEach(id=>{
+    const btn=document.getElementById(id);
+    if(!btn)return;
+    btn.classList.toggle('active',snapEnabled);
+    btn.setAttribute('aria-pressed',String(snapEnabled));
+    btn.setAttribute('aria-label',snapEnabled?'Slå Snap fra':'Slå Snap til');
+    btn.title='Snap (magnet): '+(snapEnabled?'til':'fra');
+    const tip=btn.querySelector('.tip');
+    if(tip)tip.textContent='Snap: '+(snapEnabled?'til':'fra');
+  });
+}
+function toggleSnap(){
+  snapEnabled=!snapEnabled;
+  if(!snapEnabled)hideSnapMarker();
+  updateSnapButtons();
+}
+['btnSnap'].forEach(id=>document.getElementById(id)?.addEventListener('click',toggleSnap));
+updateSnapButtons();
 
 
 // Page sizes in mm (landscape)
@@ -1140,6 +1262,7 @@ function applySelectedScanFill(color){
 function setPageSize(size){
   const p=getPageDimensions(size);
   if(!p) return;
+  clearRulerMeasurement();
   pageSize = size;
   BASE_VB = { x:0, y:0, w:p.w, h:p.h };
   const pageBg = document.getElementById('pageBg');
@@ -1248,6 +1371,7 @@ function applyZoomSize(){
   updateZoomLabel();
   enforceConstantStrokeRendering();
   refreshLiveTextFonts();
+  if(rulerStart)showRulerMeasurement();
   // redraw handles at constant screen size
   if(selectedIds.length){
     handlesG.innerHTML='';
@@ -2201,11 +2325,13 @@ document.querySelectorAll('.tool-btn').forEach(btn=>{
     if(t==='undo'){undo();return}
     if(t==='clear'){if(confirm('Slet alle objekter?'))clearAll();return}
     if(t==='image'){document.getElementById('imageFile').click();return}
+    if(t==='camera'){openCameraModal();return}
+    if(tool==='measure'&&t!=='measure')clearRulerMeasurement();
     // Keep an unfinished curve as an open object when leaving Bézier drawing.
     if(tool==='bezier' && t!=='bezier')finishBezier(false);
     document.querySelectorAll('.tool-btn').forEach(b=>b.classList.remove('active'));
     btn.classList.add('active');tool=t;
-    setStatus({select:'Vælg',rect:'Rektangel',ellipse:'Ellipse',line:'Linje',pen:'Pen',freehand:'Frithånd',bezier:'Bezier',node:'Noder',polygon:'Polygon',ngon:'Reg. polygon ('+regularPolySides+')',text:'Tekst'}[t]||t);
+    setStatus({select:'Vælg',rect:'Rektangel',ellipse:'Ellipse',line:'Linje',measure:'Lineal: klik startpunkt og slutpunkt',pen:'Pen',freehand:'Frithånd',bezier:'Bezier',node:'Noder',polygon:'Polygon',ngon:'Reg. polygon ('+regularPolySides+')',text:'Tekst'}[t]||t);
 
     svg.classList.toggle('select-mode', t==='select'||t==='node');
     document.querySelector('.canvas-wrap').classList.toggle('select-mode', t==='select'||t==='node');
@@ -3770,8 +3896,9 @@ function flipSelected(axis){
 }
 
 document.addEventListener('keydown',e=>{
+  if(document.getElementById('cameraModal')?.classList.contains('show'))return;
   if(isTypingTarget(e.target)) return;
-  if(e.key==='Escape'){setAboutOpen(false);setOffsetOpen(false);setArrayOpen(false);cancelDraw();deselectAll();nodeEdit=null;nodeDrag=null;nodeMarqueeState=null;document.getElementById('nodeMarqueeBox')?.remove();refreshUI()}
+  if(e.key==='Escape'){clearRulerMeasurement();setAboutOpen(false);setOffsetOpen(false);setArrayOpen(false);cancelDraw();deselectAll();nodeEdit=null;nodeDrag=null;nodeMarqueeState=null;document.getElementById('nodeMarqueeBox')?.remove();refreshUI()}
   if(aboutModal?.classList.contains('show')||offsetModal?.classList.contains('show')||arrayModal?.classList.contains('show'))return;
 
   // Ctrl/Cmd+A = markér alle objekter på tegnefladen.
@@ -3848,6 +3975,7 @@ document.getElementById('btnFlipV')?.addEventListener('click',()=>flipSelected('
 
 function onDown(e){
   if(e.button!==0 || panState)return;
+  if(tool==='measure'){e.preventDefault();rulerClick(svgPt(e));return;}
   const pt=svgPt(e);startPt=pt;
   if(tool==='select'){
     // 1) Resize handle?
@@ -4113,9 +4241,35 @@ function onDown(e){
   isDrawing=true;let el;
   if(tool==='rect'){el=document.createElementNS(SVG_NS,'rect');el.setAttribute('x',pt.x);el.setAttribute('y',pt.y);el.setAttribute('width',0);el.setAttribute('height',0);applyMode(el,currentMode);if(currentMode==='engrave')el.setAttribute('fill',PREV)}
   else if(tool==='ellipse'){el=document.createElementNS(SVG_NS,'ellipse');el.setAttribute('cx',pt.x);el.setAttribute('cy',pt.y);el.setAttribute('rx',0);el.setAttribute('ry',0);applyMode(el,currentMode);if(currentMode==='engrave')el.setAttribute('fill',PREV)}
-  else if(tool==='line'){el=document.createElementNS(SVG_NS,'line');el.setAttribute('x1',pt.x);el.setAttribute('y1',pt.y);el.setAttribute('x2',pt.x);el.setAttribute('y2',pt.y);applyLineMode(el,currentMode);el.setAttribute('stroke-linecap','round')}
+  else if(tool==='line'){lastLinePointer={x:pt.x,y:pt.y};el=document.createElementNS(SVG_NS,'line');el.setAttribute('x1',pt.x);el.setAttribute('y1',pt.y);el.setAttribute('x2',pt.x);el.setAttribute('y2',pt.y);applyLineMode(el,currentMode);el.setAttribute('stroke-linecap','round')}
   if(el){currentPath=el;tempG.appendChild(el)}
 }
+
+// Ctrl under stregtegning giver præcis 0°/90° uanset magnet-indstillingen.
+// Den akse, musen er længst fra startpunktet på, bestemmer retningen.
+let lastLinePointer=null;
+function lineDrawEndpoint(pointer,ctrlDown){
+  if(!startPt)return pointer;
+  if(!ctrlDown)return {x:pointer.x,y:pointer.y};
+  const dx=pointer.x-startPt.x,dy=pointer.y-startPt.y;
+  return Math.abs(dx)>=Math.abs(dy)
+    ? {x:pointer.x,y:startPt.y}
+    : {x:startPt.x,y:pointer.y};
+}
+function updateDrawingLine(pointer,ctrlDown){
+  if(tool!=='line'||!isDrawing||!currentPath)return;
+  lastLinePointer={x:pointer.x,y:pointer.y};
+  const end=lineDrawEndpoint(pointer,ctrlDown);
+  currentPath.setAttribute('x2',end.x);
+  currentPath.setAttribute('y2',end.y);
+}
+// Opdater straks når Ctrl trykkes/slippes uden at musen behøver flytte sig.
+document.addEventListener('keydown',e=>{
+  if(e.key==='Control'&&lastLinePointer&&isDrawing&&tool==='line')updateDrawingLine(lastLinePointer,true);
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='Control'&&lastLinePointer&&isDrawing&&tool==='line')updateDrawingLine(lastLinePointer,false);
+});
 
 function updateRegularPolygon(center, edgePt, sides, el){
   const n=Math.max(3, Math.min(24, sides|0));
@@ -4137,6 +4291,10 @@ function updateRegularPolygon(center, edgePt, sides, el){
 
 function onMove(e){
   if(panState)return;
+  if(tool==='measure'){
+    if(rulerStart&&!rulerFinished){const p=svgPt(e);rulerEnd={x:p.x,y:p.y};showRulerMeasurement();}
+    return;
+  }
   const pt=svgPt(e);
   if(tool==='select'&&marqueeState){
     marqueeState.x2 = pt.x;
@@ -4297,7 +4455,7 @@ function onMove(e){
     if(e.shiftKey){ const s=Math.max(rx,ry); rx=s; ry=s; }
     currentPath.setAttribute('cx',(startPt.x+pt.x)/2);currentPath.setAttribute('cy',(startPt.y+pt.y)/2);currentPath.setAttribute('rx',rx);currentPath.setAttribute('ry',ry);
   }
-  else if(tool==='line'){currentPath.setAttribute('x2',pt.x);currentPath.setAttribute('y2',pt.y)}
+  else if(tool==='line')updateDrawingLine(pt,e.ctrlKey);
   else if(tool==='pen')updatePen(pt);
   else if(tool==='polygon')updatePoly(pt);
   else if(tool==='ngon')updateRegularPolygon(startPt, pt, regularPolySides, currentPath);
@@ -4439,6 +4597,7 @@ function onUp(e){
     return;
   }
   if(!isDrawing)return;
+  if(tool==='line'&&currentPath)updateDrawingLine(svgPt(e),e.ctrlKey);
   if(tool==='rect'||tool==='ellipse'||tool==='line'||tool==='ngon'){
     if(currentPath){
       const type=tool==='ngon'?'polygon':(tool==='ellipse'?'ellipse':tool);
@@ -4449,7 +4608,7 @@ function onUp(e){
       if(ok){if(type!=='line')applyMode(currentPath,currentMode);addObject(type,currentPath,{mode:currentMode, sides: tool==='ngon'?regularPolySides:undefined})}
       else currentPath.remove();
     }
-    isDrawing=false;currentPath=null;
+    isDrawing=false;currentPath=null;lastLinePointer=null;
   }
 }
 
@@ -4718,7 +4877,7 @@ function finishPen(closed){
 }
 function updatePoly(ex){if(!currentPath)return;const pts=penPoints.map(p=>p.x+','+p.y);if(ex)pts.push(ex.x+','+ex.y);currentPath.setAttribute('points',pts.join(' '))}
 function finishPoly(){if(penPoints.length<3){cancelDraw();return}if(currentPath)currentPath.remove();const poly=document.createElementNS(SVG_NS,'polygon');poly.setAttribute('points',penPoints.map(p=>p.x+','+p.y).join(' '));applyMode(poly,currentMode);addObject('polygon',poly,{mode:currentMode});cancelDraw()}
-function cancelDraw(){isDrawing=false;currentPath=null;penPoints=[];freehandPts=[];bezierAnchors=[];bezierDragging=false;bezierHandle=null;hideSnapMarker();tempG.innerHTML='';offsetPreviewEls=[];offsetPreviewActive=false;const offsetBtn=document.getElementById('btnOffsetPreview');if(offsetBtn)offsetBtn.textContent='Forhåndsvis'; if(document.getElementById('snapMarker')) document.getElementById('snapMarker').remove();}
+function cancelDraw(){if(tool==='measure')clearRulerMeasurement();lastLinePointer=null;isDrawing=false;currentPath=null;penPoints=[];freehandPts=[];bezierAnchors=[];bezierDragging=false;bezierHandle=null;hideSnapMarker();tempG.innerHTML='';offsetPreviewEls=[];offsetPreviewActive=false;const offsetBtn=document.getElementById('btnOffsetPreview');if(offsetBtn)offsetBtn.textContent='Forhåndsvis'; if(document.getElementById('snapMarker')) document.getElementById('snapMarker').remove();}
 
 
 
@@ -5572,7 +5731,161 @@ function ensureRasterImageFitsPage(obj){
   }
 }
 
-function importRasterBlob(blob){
+// ========== WEBCAM: capture a photograph straight into Vektor-Viktor ==========
+const cameraModalEl=document.getElementById('cameraModal');
+const cameraVideoEl=document.getElementById('cameraVideo');
+const cameraCanvasEl=document.getElementById('cameraCapture');
+const cameraEmptyEl=document.getElementById('cameraEmpty');
+const cameraStatusEl=document.getElementById('cameraStatus');
+let cameraStream=null;
+let cameraFacing='environment';
+let cameraRequestSerial=0;
+let cameraHasCapture=false;
+
+function setCameraStatus(message,error=false){
+  if(!cameraStatusEl)return;
+  cameraStatusEl.textContent=message;
+  cameraStatusEl.classList.toggle('error',!!error);
+}
+function updateCameraControls(){
+  const running=!!cameraStream && cameraVideoEl.readyState>=2;
+  const preview=!!cameraHasCapture;
+  const show=(id,visible)=>document.getElementById(id)?.classList.toggle('hidden',!visible);
+  show('cameraShoot',!preview);
+  show('cameraRetake',preview);
+  show('cameraInsert',preview);
+  show('cameraTrace',preview);
+  document.getElementById('cameraShoot').disabled=!running || preview;
+  document.getElementById('cameraSwitch').disabled=preview || !navigator.mediaDevices?.getUserMedia;
+  document.getElementById('cameraRetry').disabled=preview || !navigator.mediaDevices?.getUserMedia;
+  cameraCanvasEl.classList.toggle('hidden',!preview);
+  cameraVideoEl.classList.toggle('hidden',preview);
+  cameraEmptyEl.classList.toggle('hidden',running||preview);
+}
+function stopCameraStream(){
+  if(cameraStream){
+    cameraStream.getTracks().forEach(track=>track.stop());
+    cameraStream=null;
+  }
+  try{cameraVideoEl.pause();cameraVideoEl.srcObject=null;}catch(_){ }
+}
+async function startCameraStream(){
+  const serial=++cameraRequestSerial;
+  stopCameraStream();
+  cameraHasCapture=false;
+  updateCameraControls();
+  if(!navigator.mediaDevices?.getUserMedia){
+    setCameraStatus('Denne browser eller forbindelse giver ikke adgang til webcam. Brug "Vælg et billede", eller åbn siden via HTTPS/localhost.',true);
+    return;
+  }
+  setCameraStatus('Starter kameraet… Giv adgang, hvis browseren spørger.');
+  cameraEmptyEl.textContent='Forbinder til kameraet…';
+  // A mobil device should prefer its rear camera; a desktop will fall back
+  // to its available webcam without requiring an exact deviceId.
+  try{
+    let stream;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:cameraFacing},width:{ideal:1280},height:{ideal:960}}});
+    }catch(err){
+      if(err.name==='OverconstrainedError'){
+        stream=await navigator.mediaDevices.getUserMedia({audio:false,video:true});
+      }else throw err;
+    }
+    if(serial!==cameraRequestSerial || !cameraModalEl.classList.contains('show')){
+      stream.getTracks().forEach(track=>track.stop());
+      return;
+    }
+    cameraStream=stream;
+    cameraVideoEl.srcObject=stream;
+    try{await cameraVideoEl.play();}catch(e){console.warn('Kameravisning kunne ikke starte automatisk:',e);}
+    if(serial!==cameraRequestSerial || !cameraModalEl.classList.contains('show')){
+      stopCameraStream();
+      return;
+    }
+    cameraVideoEl.onloadedmetadata=()=>{if(serial===cameraRequestSerial)updateCameraControls()};
+    updateCameraControls();
+    setCameraStatus('Kameraet er klar. Hold tegningen inden for billedet og tryk "Tag billede".');
+  }catch(err){
+    if(serial!==cameraRequestSerial || !cameraModalEl.classList.contains('show'))return;
+    console.warn('Kameraet kunne ikke åbnes:',err);
+    stopCameraStream();
+    let message='Kunne ikke åbne kameraet. Prøv igen, eller vælg et billede fra din enhed.';
+    if(err.name==='NotAllowedError'||err.name==='PermissionDeniedError')message='Kameraadgang blev afvist. Tillad kamera i browserens adressefelt, eller vælg et billede i stedet.';
+    else if(err.name==='NotFoundError'||err.name==='DevicesNotFoundError')message='Der blev ikke fundet et kamera. Du kan vælge et billede i stedet.';
+    else if(err.name==='NotReadableError')message='Kameraet bruges muligvis af et andet program. Luk det program, eller vælg et billede.';
+    else if(!window.isSecureContext)message='Webcam kræver normalt HTTPS eller localhost. Brug "Vælg et billede" indtil siden er åbnet sikkert.';
+    cameraEmptyEl.textContent='Kamera ikke tilgængeligt';
+    updateCameraControls();
+    setCameraStatus(message,true);
+  }
+}
+function openCameraModal(){
+  cameraHasCapture=false;
+  cameraModalEl.classList.add('show');
+  cameraModalEl.setAttribute('aria-hidden','false');
+  updateCameraControls();
+  startCameraStream();
+}
+function closeCameraModal(){
+  ++cameraRequestSerial; // Invalidates a permission prompt still in progress.
+  cameraModalEl.classList.remove('show');
+  cameraModalEl.setAttribute('aria-hidden','true');
+  stopCameraStream(); // Privacy and laptop LED: ALWAYS stop on close.
+  cameraHasCapture=false;
+  cameraVideoEl.onloadedmetadata=null;
+  updateCameraControls();
+}
+function captureCameraFrame(){
+  if(!cameraStream || cameraVideoEl.readyState<2)return;
+  const origW=cameraVideoEl.videoWidth,origH=cameraVideoEl.videoHeight;
+  if(!origW||!origH){setCameraStatus('Kameraet er ikke klar endnu. Prøv igen om lidt.',true);return;}
+  // Cap the snapshot so huge webcam images cannot freeze the image tracer.
+  const scale=Math.min(1,1600/Math.max(origW,origH),Math.sqrt(1600000/(origW*origH)));
+  cameraCanvasEl.width=Math.max(1,Math.round(origW*scale));
+  cameraCanvasEl.height=Math.max(1,Math.round(origH*scale));
+  const ctx=cameraCanvasEl.getContext('2d');
+  if(!ctx){setCameraStatus('Kunne ikke hente kameraets billede.',true);return;}
+  ctx.drawImage(cameraVideoEl,0,0,cameraCanvasEl.width,cameraCanvasEl.height);
+  cameraHasCapture=true;
+  // Stop capture as soon as the shot is taken. Retake explicitly restarts.
+  ++cameraRequestSerial;
+  stopCameraStream();
+  updateCameraControls();
+  setCameraStatus('Billedet er taget! Vælg "Indsæt billede" eller "Indsæt og spor".');
+}
+function insertCameraCapture(trace=false){
+  if(!cameraHasCapture)return;
+  // Capture only after a deliberate button click. No camera frames are uploaded.
+  cameraCanvasEl.toBlob(blob=>{
+    if(!blob){setCameraStatus('Kunne ikke gemme billedet. Prøv at tage et nyt.',true);return;}
+    closeCameraModal();
+    importRasterBlob(blob,{traceAfterImport:trace});
+  },'image/png');
+}
+document.getElementById('cameraClose')?.addEventListener('click',closeCameraModal);
+cameraModalEl?.addEventListener('click',e=>{if(e.target===cameraModalEl)closeCameraModal()});
+document.getElementById('cameraShoot')?.addEventListener('click',captureCameraFrame);
+document.getElementById('cameraRetake')?.addEventListener('click',()=>startCameraStream());
+document.getElementById('cameraInsert')?.addEventListener('click',()=>insertCameraCapture(false));
+document.getElementById('cameraTrace')?.addEventListener('click',()=>insertCameraCapture(true));
+document.getElementById('cameraRetry')?.addEventListener('click',()=>startCameraStream());
+document.getElementById('cameraSwitch')?.addEventListener('click',()=>{
+  cameraFacing=cameraFacing==='environment'?'user':'environment';
+  startCameraStream();
+});
+document.getElementById('cameraChooseFile')?.addEventListener('click',()=>{
+  closeCameraModal();
+  document.getElementById('imageFile').click();
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&cameraModalEl.classList.contains('show')){e.preventDefault();e.stopImmediatePropagation();closeCameraModal()}
+},true);
+window.addEventListener('pagehide',()=>{if(cameraModalEl.classList.contains('show'))closeCameraModal()});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&cameraModalEl.classList.contains('show'))closeCameraModal();
+});
+
+function importRasterBlob(blob,options={}){
   if(!blob)return;
   const reader=new FileReader();
   reader.onload=ev=>{
@@ -5631,6 +5944,7 @@ function importRasterBlob(blob){
       selectedIds=[id];
       document.querySelector('[data-tool="select"]')?.click();
       refreshUI();
+      if(options.traceAfterImport)document.getElementById('btnTraceImage')?.click();
     };
     img.onerror=()=>alert('Billedet fra udklipsholderen kunne ikke læses.');
     img.src=dataUrl;
@@ -8302,7 +8616,7 @@ function serializeEditableProject(){
   return {
     format:'Vektor-Viktor Project',
     formatVersion:1,
-    appVersion:'2.07',
+    appVersion:'2.10',
     savedAt:new Date().toISOString(),
     projectName:(document.getElementById('projectName')?.value||'Mit projekt').trim()||'Mit projekt',
     pageSize,
